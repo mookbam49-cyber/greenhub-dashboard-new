@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>รายละเอียดหน่วยงาน – KPI CSR</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<%- include('partials/sidebar', { active: 'departments' }) %>
+
+<main class="main">
+
+  <a href="/departments" class="back-link">← กลับหน้าหน่วยงาน</a>
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 id="deptTitle">หน่วยงาน: <%= departmentName %></h1>
+      <p>รายชื่อพนักงานและสถานะการเข้าร่วมกิจกรรม</p>
+    </div>
+  </div>
+
+  <% if (isAdmin) { %>
+    <div class="admin-notice">🔐 โหมดผู้ดูแลระบบ: สามารถกดปุ่มแก้ไขเพื่อปรับจำนวนกิจกรรมของพนักงานได้ ข้อมูลจะถูกบันทึกเป็นข้อมูลปัจจุบันทันที</div>
+  <% } else { %>
+    <div class="admin-notice readonly">👁️ โหมดผู้ใช้ทั่วไป: ดูข้อมูลได้เท่านั้น ไม่สามารถแก้ไขข้อมูลได้</div>
+  <% } %>
+
+  <!-- Stat cards -->
+  <div class="stat-grid">
+    <div class="stat-card blue">
+      <div class="stat-icon blue">👥</div>
+      <div class="stat-body">
+        <div class="stat-label">พนักงานทั้งหมด</div>
+        <div class="stat-value" id="total">—</div>
+      </div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon green">✅</div>
+      <div class="stat-body">
+        <div class="stat-label">เข้าร่วม 2 ครั้งขึ้นไป</div>
+        <div class="stat-value" id="joinedTwo">—</div>
+      </div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-icon amber">⚠️</div>
+      <div class="stat-body">
+        <div class="stat-label">เข้าร่วม 1 ครั้ง</div>
+        <div class="stat-value" id="joinedOne">—</div>
+      </div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-icon red">❌</div>
+      <div class="stat-body">
+        <div class="stat-label">ยังไม่เข้าร่วม</div>
+        <div class="stat-value" id="notJoined">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Employee table -->
+  <div class="table-box">
+    <div class="table-header">
+      <div class="table-header-left">
+        <h2>รายชื่อพนักงาน</h2>
+        <p>ค้นหาด้วยรหัสพนักงานหรือชื่อ-นามสกุล</p>
+      </div>
+      <div class="table-search">
+        <span>🔍</span>
+        <input type="text" id="employeeSearch" placeholder="ค้นหารหัสพนักงาน หรือ ชื่อ...">
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>รหัสพนักงาน</th>
+            <th>ชื่อ-นามสกุล</th>
+            <th>หน่วยงานหลัก</th>
+            <th>หน่วยงานย่อย</th>
+            <th style="text-align:center">จำนวนกิจกรรม</th>
+            <th>สถานะ</th>
+            <% if (isAdmin) { %><th style="text-align:center">แก้ไข</th><% } %>
+          </tr>
+        </thead>
+        <tbody id="employeeTable"></tbody>
+      </table>
+    </div>
+
+    <div class="pagination" id="pagination" style="display:none">
+      <span id="pageInfo"></span>
+      <div class="page-buttons" id="pageButtons"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">แก้ไขข้อมูลพนักงาน</span>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-info-row"><span class="modal-info-label">รหัสพนักงาน</span><span class="modal-info-value" id="editId">—</span></div>
+      <div class="modal-info-row"><span class="modal-info-label">ชื่อ-นามสกุล</span><span class="modal-info-value" id="editName">—</span></div>
+      <div class="modal-info-row"><span class="modal-info-label">หน่วยงาน</span><span class="modal-info-value" id="editDept">—</span></div>
+
+      <label class="form-label">จำนวนกิจกรรม</label>
+      <div class="select-options-visual" id="activityOptions">
+        <div class="select-option" data-val="0">0 – ยังไม่เข้าร่วม</div>
+        <div class="select-option" data-val="1">1 – เข้าร่วม 1 ครั้ง</div>
+        <div class="select-option" data-val="2">2 – เข้าร่วม 2 ครั้งขึ้นไป</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="cancelBtn">ยกเลิก</button>
+      <button class="btn btn-primary" id="saveBtn">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">✅ บันทึกข้อมูลเรียบร้อยแล้ว</div>
+
+<script>
+const deptName = "<%= departmentName %>";
+const IS_ADMIN = <%= isAdmin ? "true" : "false" %>;
+let allEmps = [], filtered = [], editId = null, selectedActivity = null;
+const PAGE_SIZE = 15;
+let page = 1;
+
+async function loadDetail() {
+  const res = await fetch('/api/departments/' + encodeURIComponent(deptName));
+  const data = await res.json();
+
+  document.getElementById('total').textContent = data.total.toLocaleString() + ' คน';
+  document.getElementById('joinedTwo').textContent = data.joinedTwo.toLocaleString() + ' คน';
+  document.getElementById('joinedOne').textContent = data.joinedOne.toLocaleString() + ' คน';
+  document.getElementById('notJoined').textContent = data.notJoined.toLocaleString() + ' คน';
+
+  allEmps = data.employees || [];
+  filtered = allEmps;
+  render();
+}
+
+function getBadge(emp) {
+  if (emp.activityCount >= 2) return '<span class="badge badge-green">เข้าร่วม 2 ครั้งขึ้นไป</span>';
+  if (emp.activityCount === 1) return '<span class="badge badge-amber">เข้าร่วม 1 ครั้ง</span>';
+  return '<span class="badge badge-red">ยังไม่เข้าร่วม</span>';
+}
+
+function render() {
+  const start = (page-1)*PAGE_SIZE;
+  const items = filtered.slice(start, start+PAGE_SIZE);
+  const tbody = document.getElementById('employeeTable');
+
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">🔍</div><p>ไม่พบพนักงานที่ค้นหา</p></div></td></tr>`;
+    document.getElementById('pagination').style.display='none';
+    return;
+  }
+
+  tbody.innerHTML = items.map(emp => `<tr>
+    <td><strong>${emp.employeeId}</strong></td>
+    <td>${emp.name}</td>
+    <td>${emp.mainDepartment||'—'}</td>
+    <td>${emp.subDepartment||'—'}</td>
+    <td style="text-align:center">${emp.activityCount}</td>
+    <td>${getBadge(emp)}</td>
+    ${IS_ADMIN ? `<td style="text-align:center"><button class="btn-edit" data-id="${emp.employeeKey || emp.employeeId}">✏️ แก้ไข</button></td>` : ''}
+  </tr>`).join('');
+
+  if (IS_ADMIN) {
+    document.querySelectorAll('.btn-edit').forEach(btn => {
+      btn.addEventListener('click', () => openEdit(btn.dataset.id));
+    });
+  }
+
+  // Pagination
+  const totalPages = Math.ceil(filtered.length/PAGE_SIZE);
+  document.getElementById('pagination').style.display = totalPages>1?'flex':'none';
+  document.getElementById('pageInfo').textContent = `แสดง ${start+1}–${Math.min(start+PAGE_SIZE,filtered.length)} จาก ${filtered.length} คน`;
+
+  const btns = document.getElementById('pageButtons');
+  btns.innerHTML = '';
+  const addBtn = (label, p, disabled=false) => {
+    const b = document.createElement('button');
+    b.className = 'page-btn'+(p===page?' active':'');
+    b.textContent = label; b.disabled = disabled;
+    b.onclick = () => { page=p; render(); };
+    btns.appendChild(b);
+  };
+  addBtn('‹', page-1, page===1);
+  for(let i=1;i<=totalPages;i++) addBtn(i,i);
+  addBtn('›', page+1, page===totalPages);
+}
+
+function openEdit(empId) {
+  const emp = allEmps.find(e => String(e.employeeKey || e.employeeId)===String(empId));
+  if (!emp) return;
+  editId = emp.employeeKey || emp.employeeId;
+  document.getElementById('editId').textContent = emp.employeeId;
+  document.getElementById('editName').textContent = emp.name;
+  document.getElementById('editDept').textContent = emp.mainDepartment||'—';
+
+  const curVal = emp.activityCount >= 2 ? '2' : String(emp.activityCount);
+  selectedActivity = parseInt(curVal);
+  document.querySelectorAll('.select-option').forEach(opt => {
+    opt.classList.toggle('selected', opt.dataset.val === curVal);
+  });
+
+  document.getElementById('editModal').classList.add('open');
+}
+
+document.querySelectorAll('.select-option').forEach(opt => {
+  opt.addEventListener('click', function() {
+    document.querySelectorAll('.select-option').forEach(o => o.classList.remove('selected'));
+    this.classList.add('selected');
+    selectedActivity = parseInt(this.dataset.val);
+  });
+});
+
+document.getElementById('modalClose').addEventListener('click', closeModal);
+document.getElementById('cancelBtn').addEventListener('click', closeModal);
+
+function closeModal() {
+  document.getElementById('editModal').classList.remove('open');
+  editId = null;
+}
+
+document.getElementById('saveBtn').addEventListener('click', async () => {
+  if (!IS_ADMIN) { alert('เฉพาะผู้ดูแลระบบเท่านั้นที่แก้ไขข้อมูลได้'); return; }
+  if (editId === null || selectedActivity === null) return;
+  const res = await fetch('/api/employees/' + encodeURIComponent(editId), {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ activityCount: selectedActivity })
+  });
+  const result = await res.json();
+  if (!result.success) { alert(result.message || 'บันทึกไม่สำเร็จ'); return; }
+  closeModal();
+  await loadDetail();
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+});
+
+document.getElementById('employeeSearch').addEventListener('input', function() {
+  const kw = this.value.toLowerCase().trim();
+  filtered = kw ? allEmps.filter(e => String(e.employeeId).includes(kw) || e.name.toLowerCase().includes(kw)) : allEmps;
+  page = 1;
+  render();
+});
+
+loadDetail();
+</script>
+</body>
+</html>

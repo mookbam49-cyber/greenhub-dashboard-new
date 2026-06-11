@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เข้าสู่ระบบ - KPI CSR</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="login-body">
+  <main class="login-page">
+    <section class="login-card">
+      <div class="login-logo">🌱</div>
+      <h1>KPI CSR</h1>
+      <p class="login-subtitle">เข้าสู่ระบบ Dashboard KPI CSR</p>
+
+      <% if (error) { %>
+        <div class="login-error"><%= error %></div>
+      <% } %>
+
+      <form method="POST" action="/login" class="login-form">
+        <label>ชื่อผู้ใช้ / รหัสพนักงาน</label>
+        <input
+          type="text"
+          name="username"
+          placeholder="กรอกชื่อผู้ใช้หรือรหัสพนักงาน"
+          autocomplete="username"
+          required
+        >
+
+        <label>รหัสผ่าน</label>
+        <input
+          type="password"
+          name="password"
+          placeholder="กรอกรหัสผ่าน"
+          autocomplete="current-password"
+        >
+
+        <button type="submit">เข้าสู่ระบบ</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

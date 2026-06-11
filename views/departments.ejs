@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>หน่วยงาน – KPI CSR</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<%- include('partials/sidebar', { active: 'departments' }) %>
+
+<main class="main">
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>หน่วยงาน</h1>
+      <p>แสดงข้อมูลแยกตามหน่วยงานหลัก — คลิก "ดูรายละเอียด" เพื่อดูรายชื่อพนักงาน</p>
+    </div>
+  </div>
+
+  <div class="table-box">
+    <div class="table-header">
+      <div class="table-header-left">
+        <h2>ตารางหน่วยงานหลัก</h2>
+        <p id="deptCount">กำลังโหลด...</p>
+      </div>
+      <div class="table-search">
+        <span>🔍</span>
+        <input type="text" id="searchInput" placeholder="ค้นหาหน่วยงาน...">
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>หน่วยงานหลัก</th>
+            <th style="text-align:center">พนักงานทั้งหมด (คน)</th>
+            <th style="text-align:center">เข้าร่วม 2 ครั้งขึ้นไป</th>
+            <th style="text-align:center">เข้าร่วม 1 ครั้ง</th>
+            <th style="text-align:center">ยังไม่เข้าร่วม</th>
+            <th style="min-width:160px">% เข้าร่วม</th>
+            <th>ดูรายละเอียด</th>
+          </tr>
+        </thead>
+        <tbody id="departmentTable"></tbody>
+      </table>
+    </div>
+
+    <div class="pagination" id="pagination" style="display:none">
+      <span id="pageInfo"></span>
+      <div class="page-buttons" id="pageButtons"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+let allData = [];
+let filtered = [];
+const PAGE_SIZE = 10;
+let page = 1;
+
+async function load() {
+  const res = await fetch('/api/departments');
+  allData = await res.json();
+  filtered = allData;
+  document.getElementById('deptCount').textContent = `ทั้งหมด ${allData.length} หน่วยงาน`;
+  render();
+}
+
+function render() {
+  const start = (page-1)*PAGE_SIZE;
+  const items = filtered.slice(start, start+PAGE_SIZE);
+  const tbody = document.getElementById('departmentTable');
+
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">🔍</div><p>ไม่พบหน่วยงานที่ค้นหา</p></div></td></tr>`;
+    document.getElementById('pagination').style.display='none';
+    return;
+  }
+
+  tbody.innerHTML = items.map(item => {
+    const pct = item.percent;
+    const badgeClass = pct>=80?'badge-green':pct>=50?'badge-amber':'badge-red';
+    return `<tr>
+      <td class="dept-name">${item.department}</td>
+      <td style="text-align:center">${item.total.toLocaleString()}</td>
+      <td style="text-align:center"><span class="badge badge-green">${item.joinedTwo.toLocaleString()} คน</span></td>
+      <td style="text-align:center"><span class="badge badge-amber">${item.joinedOne.toLocaleString()} คน</span></td>
+      <td style="text-align:center"><span class="badge badge-red">${item.notJoined.toLocaleString()} คน</span></td>
+      <td>
+        <div class="pct-bar">
+          <div class="pct-track"><div class="pct-fill" style="width:${pct}%"></div></div>
+          <span class="pct-label">${pct}%</span>
+        </div>
+      </td>
+      <td><a class="link-primary" href="/departments/${encodeURIComponent(item.department)}">ดูรายละเอียด →</a></td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  const totalPages = Math.ceil(filtered.length/PAGE_SIZE);
+  document.getElementById('pagination').style.display = totalPages>1?'flex':'none';
+  document.getElementById('pageInfo').textContent = `แสดง ${start+1}–${Math.min(start+PAGE_SIZE,filtered.length)} จาก ${filtered.length} รายการ`;
+
+  const btns = document.getElementById('pageButtons');
+  btns.innerHTML = '';
+  const addBtn = (label, p, disabled=false) => {
+    const b = document.createElement('button');
+    b.className = 'page-btn' + (p===page?' active':'');
+    b.textContent = label;
+    b.disabled = disabled;
+    b.onclick = () => { page=p; render(); };
+    btns.appendChild(b);
+  };
+  addBtn('‹', page-1, page===1);
+  for(let i=1;i<=totalPages;i++) {
+    if(i===1||i===totalPages||Math.abs(i-page)<=1) addBtn(i,i);
+    else if(Math.abs(i-page)===2) { const s=document.createElement('span'); s.textContent='…'; s.style.padding='0 4px'; btns.appendChild(s); }
+  }
+  addBtn('›', page+1, page===totalPages);
+}
+
+document.getElementById('searchInput').addEventListener('input', function() {
+  const kw = this.value.toLowerCase().trim();
+  filtered = kw ? allData.filter(d=>d.department.toLowerCase().includes(kw)) : allData;
+  page = 1;
+  render();
+});
+
+load();
+</script>
+</body>
+</html>

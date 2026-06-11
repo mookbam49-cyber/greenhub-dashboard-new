@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Recycle – KPI CSR</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<%- include('partials/sidebar', { active: 'recycle' }) %>
+
+<main class="main">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>♻️ Recycle</h1>
+      <p>บันทึก แก้ไข และติดตามข้อมูลการรีไซเคิลของหน่วยงาน</p>
+    </div>
+    <div class="page-header-right">
+      <% if (isAdmin) { %>
+        <button class="btn btn-primary" id="addBtn">+ เพิ่มข้อมูล</button>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (isAdmin) { %>
+    <div class="admin-notice">🔐 โหมดผู้ดูแลระบบ: สามารถเพิ่ม แก้ไข และลบข้อมูลได้ ข้อมูลที่บันทึกจะถูกใช้เป็นข้อมูลปัจจุบันทันที</div>
+  <% } else { %>
+    <div class="admin-notice readonly">👁️ โหมดผู้ใช้ทั่วไป: ดูข้อมูลได้เท่านั้น ไม่สามารถแก้ไขข้อมูลได้</div>
+  <% } %>
+
+  <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="stat-card green">
+      <div class="stat-icon green">♻️</div>
+      <div class="stat-body">
+        <div class="stat-label">น้ำหนักรวมทั้งหมด</div>
+        <div class="stat-value" id="recycleWeight">—</div>
+        <div class="stat-sub">กิโลกรัม</div>
+      </div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-icon blue">📋</div>
+      <div class="stat-body">
+        <div class="stat-label">จำนวนรายการ</div>
+        <div class="stat-value" id="recycleCount">—</div>
+        <div class="stat-sub">รายการ</div>
+      </div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-icon amber">📅</div>
+      <div class="stat-body">
+        <div class="stat-label">รายการล่าสุด</div>
+        <div class="stat-value" id="recycleLastDate" style="font-size:18px">—</div>
+        <div class="stat-sub" id="recycleLastType">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-box">
+    <div class="table-header">
+      <div class="table-header-left">
+        <h2>บันทึกข้อมูลรีไซเคิล</h2>
+        <p>ประวัติการบันทึกทั้งหมด</p>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>วันที่บันทึก</th>
+          <th>ประเภท</th>
+          <th>น้ำหนัก (กก.)</th>
+          <th>ผู้บันทึก</th>
+          <th style="text-align:center">จัดการ</th>
+        </tr>
+      </thead>
+      <tbody id="recycleTable"></tbody>
+    </table>
+  </div>
+</main>
+
+<div class="modal-overlay" id="recycleModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">เพิ่มข้อมูลรีไซเคิล</span>
+      <button class="modal-close" id="closeModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="rId">
+      <label class="form-label">วันที่บันทึก</label>
+      <input type="date" class="form-input" id="rDate">
+
+      <label class="form-label">ประเภท</label>
+      <select class="form-select" id="rType">
+        <option>พลาสติก</option>
+        <option>กระดาษ</option>
+        <option>ขวดแก้ว</option>
+        <option>โลหะ</option>
+        <option>อื่นๆ</option>
+      </select>
+
+      <label class="form-label">น้ำหนัก (กิโลกรัม)</label>
+      <input type="number" step="0.1" class="form-input" id="rWeight" placeholder="0.0">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="cancelModal">ยกเลิก</button>
+      <button class="btn btn-primary" id="saveRecycle">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">✅ บันทึกข้อมูลเรียบร้อยแล้ว</div>
+
+<script>
+const IS_ADMIN = <%= isAdmin ? 'true' : 'false' %>;
+let recycleItems = [];
+
+function formatThaiDate(dateStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()+543}`;
+}
+
+function getTypeBadge(type) {
+  const cls = type === 'พลาสติก' ? 'badge-green' : type === 'กระดาษ' ? 'badge-blue' : type === 'ขวดแก้ว' ? 'badge-amber' : 'badge-gray';
+  return `<span class="badge ${cls}">${type}</span>`;
+}
+
+async function loadRecycle() {
+  const data = await fetch('/api/recycle').then(r => r.json());
+  recycleItems = data.items || [];
+
+  document.getElementById('recycleWeight').textContent = Number(data.totalWeight || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  document.getElementById('recycleCount').textContent = Number(data.count || 0).toLocaleString();
+  document.getElementById('recycleLastDate').textContent = data.latest ? formatThaiDate(data.latest.date) : '—';
+  document.getElementById('recycleLastType').textContent = data.latest ? data.latest.type : '—';
+
+  const tbody = document.getElementById('recycleTable');
+  if (!recycleItems.length) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">♻️</div><p>ยังไม่มีข้อมูลรีไซเคิล</p></div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = recycleItems.map(item => `
+    <tr>
+      <td>${formatThaiDate(item.date)}</td>
+      <td>${getTypeBadge(item.type)}</td>
+      <td>${Number(item.weight).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+      <td>${item.recorder || 'Admin'}</td>
+      <td style="text-align:center">
+        ${IS_ADMIN ? `
+          <button class="btn-edit" data-edit="${item.id}">✏️ แก้ไข</button>
+          <button class="btn-delete" data-delete="${item.id}">🗑 ลบ</button>
+        ` : '—'}
+      </td>
+    </tr>
+  `).join('');
+
+  document.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', () => openEdit(btn.dataset.edit)));
+  document.querySelectorAll('[data-delete]').forEach(btn => btn.addEventListener('click', () => deleteItem(btn.dataset.delete)));
+}
+
+function openAdd() {
+  document.getElementById('modalTitle').textContent = 'เพิ่มข้อมูลรีไซเคิล';
+  document.getElementById('rId').value = '';
+  document.getElementById('rDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('rType').value = 'พลาสติก';
+  document.getElementById('rWeight').value = '';
+  document.getElementById('recycleModal').classList.add('open');
+}
+
+function openEdit(id) {
+  const item = recycleItems.find(i => String(i.id) === String(id));
+  if (!item) return;
+  document.getElementById('modalTitle').textContent = 'แก้ไขข้อมูลรีไซเคิล';
+  document.getElementById('rId').value = item.id;
+  document.getElementById('rDate').value = item.date;
+  document.getElementById('rType').value = item.type;
+  document.getElementById('rWeight').value = item.weight;
+  document.getElementById('recycleModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('recycleModal').classList.remove('open');
+}
+
+async function saveRecycle() {
+  const id = document.getElementById('rId').value;
+  const payload = {
+    date: document.getElementById('rDate').value,
+    type: document.getElementById('rType').value,
+    weight: Number(document.getElementById('rWeight').value)
+  };
+
+  if (!payload.date || !payload.type || !Number.isFinite(payload.weight)) {
+    alert('กรุณากรอกข้อมูลให้ครบ');
+    return;
+  }
+
+  const url = id ? `/api/recycle/${encodeURIComponent(id)}` : '/api/recycle';
+  const method = id ? 'PUT' : 'POST';
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const result = await res.json();
+  if (!result.success) {
+    alert(result.message || 'บันทึกไม่สำเร็จ');
+    return;
+  }
+
+  closeModal();
+  await loadRecycle();
+  showToast('✅ บันทึกข้อมูลเรียบร้อยแล้ว');
+}
+
+async function deleteItem(id) {
+  if (!confirm('ต้องการลบรายการนี้ใช่ไหม?')) return;
+  const res = await fetch('/api/recycle/' + encodeURIComponent(id), { method: 'DELETE' });
+  const result = await res.json();
+  if (!result.success) {
+    alert(result.message || 'ลบไม่สำเร็จ');
+    return;
+  }
+  await loadRecycle();
+  showToast('✅ ลบข้อมูลเรียบร้อยแล้ว');
+}
+
+function showToast(message) {
+  const t = document.getElementById('toast');
+  t.textContent = message;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+if (IS_ADMIN) document.getElementById('addBtn').addEventListener('click', openAdd);
+document.getElementById('closeModal').addEventListener('click', closeModal);
+document.getElementById('cancelModal').addEventListener('click', closeModal);
+document.getElementById('saveRecycle').addEventListener('click', saveRecycle);
+
+loadRecycle();
+</script>
+</body>
+</html>

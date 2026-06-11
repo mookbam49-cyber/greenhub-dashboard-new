@@ -1,0 +1,43 @@
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-logo">
+      <div class="logo-icon">🌱</div>
+      <span>KPI CSR</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-label">เมนูหลัก</div>
+
+    <% if (isAdmin) { %>
+      <a href="/" class="<%= active==='dashboard'?'active':'' %>">
+        <div class="nav-icon">📊</div> Dashboard
+      </a>
+    <% } %>
+
+    <a href="/departments" class="<%= active==='departments'?'active':'' %>">
+      <div class="nav-icon">🏢</div> หน่วยงาน
+    </a>
+
+    <% if (isAdmin) { %>
+      <a href="/reports" class="<%= active==='reports'?'active':'' %>">
+        <div class="nav-icon">📄</div> Reports
+      </a>
+      <a href="/settings" class="<%= active==='settings'?'active':'' %>">
+        <div class="nav-icon">⚙️</div> Settings
+      </a>
+    <% } %>
+
+    <a href="/logout" class="logout-link">
+      <div class="nav-icon">🚪</div> ออกจากระบบ
+    </a>
+  </nav>
+
+  <div class="sidebar-user">
+    <div class="user-avatar"><%= currentUser && currentUser.role === 'admin' ? 'A' : 'U' %></div>
+    <div class="user-info">
+      <div class="user-name"><%= currentUser ? currentUser.name : 'Guest' %></div>
+      <div class="user-role"><%= currentUser ? currentUser.roleLabel : 'ยังไม่ได้เข้าสู่ระบบ' %></div>
+    </div>
+  </div>
+</aside>

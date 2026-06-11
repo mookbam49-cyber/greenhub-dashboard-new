@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Reports – KPI CSR</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<%- include('partials/sidebar', { active: 'reports' }) %>
+
+<main class="main">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>📄 Reports</h1>
+      <p>สรุปรายงานการเข้าร่วมกิจกรรม CSR ทั้งหมด</p>
+    </div>
+    <div class="page-header-right">
+      <button class="btn btn-secondary" onclick="window.print()">🖨 พิมพ์</button>
+      <button class="btn btn-primary" id="exportExcel">⬇ Export CSV</button>
+    </div>
+  </div>
+
+  <div class="report-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:20px">
+    <a class="report-card" href="/">
+      <div class="report-card-icon" style="background:#d1fae5">📊</div>
+      <div>
+        <div style="font-weight:600;font-size:14px">รายงานสรุปภาพรวม</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:2px">ภาพรวมการเข้าร่วมทุกหน่วยงาน</div>
+      </div>
+    </a>
+
+    <a class="report-card" href="/departments">
+      <div class="report-card-icon" style="background:#dbeafe">🏢</div>
+      <div>
+        <div style="font-weight:600;font-size:14px">รายงานรายหน่วยงาน</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:2px">สถิติแยกตามหน่วยงาน</div>
+      </div>
+    </a>
+
+    <a class="report-card" href="#">
+      <div class="report-card-icon" style="background:#ede9fe">📋</div>
+      <div>
+        <div style="font-weight:600;font-size:14px">รายงานรายกิจกรรม</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:2px">สถิติแยกตามกิจกรรม</div>
+      </div>
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">ตัวอย่างรายงาน — จำนวนคนที่เข้าร่วม 2 ครั้งขึ้นไป</div>
+        <div class="card-subtitle">ข้อมูลจริงจาก API เดียวกับ Dashboard</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div style="height:340px;position:relative">
+        <canvas id="reportChart"></canvas>
+      </div>
+      <div id="reportError" style="display:none;color:#dc2626;text-align:center;padding:20px"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <div class="card-header">
+      <div>
+        <div class="card-title">ตารางสรุปรายหน่วยงาน</div>
+        <div class="card-subtitle">แสดงจำนวนพนักงานจริง แยกตามสถานะการเข้าร่วม</div>
+      </div>
+    </div>
+    <div class="card-body" style="padding:0;overflow:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>หน่วยงาน</th>
+            <th>พนักงานทั้งหมด</th>
+            <th>เข้าร่วม 2 ครั้งขึ้นไป</th>
+            <th>เข้าร่วม 1 ครั้ง</th>
+            <th>ยังไม่เข้าร่วม</th>
+            <th>% เข้าร่วม</th>
+          </tr>
+        </thead>
+        <tbody id="reportTableBody">
+          <tr><td colspan="6" style="text-align:center;color:#64748b">กำลังโหลดข้อมูล...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+let latestReportData = null;
+let reportChart = null;
+
+function numberValue(value) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function getJoinedTwo(item) {
+  return numberValue(item.joinedTwo ?? item.joined_two ?? item.joined2 ?? item.kpiJoinedTwo);
+}
+
+function getJoinedOne(item) {
+  return numberValue(item.joinedOne ?? item.joined_one ?? item.joined1);
+}
+
+function getNotJoined(item) {
+  return numberValue(item.notJoined ?? item.not_joined);
+}
+
+function renderReportTable(depts) {
+  const body = document.getElementById("reportTableBody");
+  if (!body) return;
+
+  if (!depts.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b">ไม่มีข้อมูลรายงาน</td></tr>';
+    return;
+  }
+
+  body.innerHTML = depts.map(item => {
+    const total = numberValue(item.total);
+    const joinedTwo = getJoinedTwo(item);
+    const joinedOne = getJoinedOne(item);
+    const notJoined = getNotJoined(item);
+    const percent = numberValue(item.percent);
+
+    return `
+      <tr>
+        <td><strong>${item.department || "-"}</strong></td>
+        <td>${total.toLocaleString()} คน</td>
+        <td><span class="badge badge-green">${joinedTwo.toLocaleString()} คน</span></td>
+        <td><span class="badge badge-amber">${joinedOne.toLocaleString()} คน</span></td>
+        <td><span class="badge badge-red">${notJoined.toLocaleString()} คน</span></td>
+        <td>${percent}%</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function loadReport() {
+  const errorBox = document.getElementById("reportError");
+
+  try {
+    const response = await fetch("/api/dashboard", { cache: "no-store" });
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "โหลดข้อมูลรายงานไม่สำเร็จ");
+    }
+
+    const depts = Array.isArray(data.departments) ? data.departments : [];
+    latestReportData = { ...data, departments: depts };
+
+    renderReportTable(depts);
+
+    const canvas = document.getElementById("reportChart");
+    if (!canvas) return;
+
+    if (errorBox) {
+      errorBox.style.display = "none";
+      errorBox.textContent = "";
+    }
+
+    if (reportChart) {
+      reportChart.destroy();
+    }
+
+    reportChart = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: depts.map(item => item.department || "-"),
+        datasets: [
+          {
+            label: "เข้าร่วม 2 ครั้งขึ้นไป (คน)",
+            data: depts.map(item => getJoinedTwo(item)),
+            backgroundColor: "#10b981",
+            borderRadius: 8
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: true },
+          tooltip: {
+            callbacks: {
+              label: context => `เข้าร่วม 2 ครั้งขึ้นไป: ${numberValue(context.raw).toLocaleString()} คน`
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: "จำนวนคน" },
+            ticks: {
+              precision: 0,
+              callback: value => `${value} คน`
+            }
+          }
+        }
+      }
+    });
+  } catch (error) {
+    console.error(error);
+
+    if (errorBox) {
+      errorBox.style.display = "block";
+      errorBox.textContent = error.message;
+    }
+
+    const body = document.getElementById("reportTableBody");
+    if (body) {
+      body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#dc2626">${error.message}</td></tr>`;
+    }
+  }
+}
+
+function exportReportCsv() {
+  if (!latestReportData) {
+    alert("กำลังโหลดข้อมูล กรุณาลองใหม่อีกครั้ง");
+    return;
+  }
+
+  const rows = [
+    ["หน่วยงาน", "พนักงานทั้งหมด", "เข้าร่วม 2 ครั้งขึ้นไป", "เข้าร่วม 1 ครั้ง", "ยังไม่เข้าร่วม", "% เข้าร่วม"],
+    ...(latestReportData.departments || []).map(item => [
+      item.department || "-",
+      numberValue(item.total),
+      getJoinedTwo(item),
+      getJoinedOne(item),
+      getNotJoined(item),
+      numberValue(item.percent)
+    ])
+  ];
+
+  const csv = "\uFEFF" + rows
+    .map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "kpi-csr-report.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+const exportBtn = document.getElementById("exportExcel");
+if (exportBtn) {
+  exportBtn.addEventListener("click", exportReportCsv);
+}
+
+loadReport();
+</script>
+</body>
+</html>

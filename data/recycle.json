@@ -1,0 +1,23 @@
+[
+  {
+    "id": "r1",
+    "date": "2026-06-02",
+    "type": "พลาสติก",
+    "weight": 12.5,
+    "recorder": "Admin"
+  },
+  {
+    "id": "r2",
+    "date": "2026-06-02",
+    "type": "กระดาษ",
+    "weight": 8,
+    "recorder": "Admin"
+  },
+  {
+    "id": "r3",
+    "date": "2026-06-01",
+    "type": "ขวดแก้ว",
+    "weight": 5.2,
+    "recorder": "Admin"
+  }
+]

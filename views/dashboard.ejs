@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KPI CSR – Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<%- include('partials/sidebar', { active: 'dashboard' }) %>
+
+<main class="main">
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>ภาพรวมการทำงานทั้งระบบ 🌱</h1>
+      <p>สวัสดี Admin — ภาพรวมการเข้าร่วมกิจกรรม CSR ทั้งหมด</p>
+    </div>
+    <div class="page-header-right">
+      <button class="btn btn-secondary" onclick="location.reload()">🔄 รีเฟรช</button>
+      <button class="btn btn-primary" onclick="window.print()">⬇ Export PDF</button>
+    </div>
+  </div>
+
+  <!-- STAT CARDS -->
+  <div class="stat-grid">
+    <div class="stat-card blue">
+      <div class="stat-icon blue">👥</div>
+      <div class="stat-body">
+        <div class="stat-label">พนักงานทั้งหมด</div>
+        <div class="stat-value" id="totalEmployees">—</div>
+        <div class="stat-sub">จากทุกหน่วยงาน</div>
+      </div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon green">✅</div>
+      <div class="stat-body">
+        <div class="stat-label">เข้าร่วม 2 ครั้งขึ้นไป</div>
+        <div class="stat-value" id="joinedTwo">—</div>
+        <div class="stat-sub" id="joinedTwoPct">— %</div>
+      </div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-icon amber">⚠️</div>
+      <div class="stat-body">
+        <div class="stat-label">เข้าร่วม 1 ครั้ง</div>
+        <div class="stat-value" id="joinedOne">—</div>
+        <div class="stat-sub" id="joinedOnePct">— %</div>
+      </div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-icon red">❌</div>
+      <div class="stat-body">
+        <div class="stat-label">ยังไม่เข้าร่วม</div>
+        <div class="stat-value" id="notJoined">—</div>
+        <div class="stat-sub" id="notJoinedPct">— %</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS + QUICK TABLE -->
+  <div class="charts-grid">
+    <div class="chart-box">
+      <h3>📊 สัดส่วนการเข้าร่วมรายหน่วยงาน</h3>
+      <div class="chart-canvas-wrap">
+        <canvas id="kpiChart"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <h3>🥧 สัดส่วนการเข้าร่วมภาพรวม</h3>
+      <div class="chart-canvas-wrap" style="height:200px">
+        <canvas id="joinChart"></canvas>
+      </div>
+      <div class="donut-legend" id="donutLegend"></div>
+    </div>
+  </div>
+
+  <!-- RECENT EVENTS + DEPARTMENT SUMMARY -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;">
+
+    <!-- Quick events -->
+    <div class="table-box">
+      <div class="table-header">
+        <div class="table-header-left">
+          <h2>กิจกรรมล่าสุด</h2>
+          <p>3 กิจกรรมล่าสุดในระบบ</p>
+        </div>
+      </div>
+      <table class="events-table">
+        <thead><tr><th>กิจกรรม</th><th>วันที่</th><th>ผู้เข้าร่วม</th></tr></thead>
+        <tbody id="recentEvents"></tbody>
+      </table>
+    </div>
+
+    <!-- Top departments -->
+    <div class="table-box">
+      <div class="table-header">
+        <div class="table-header-left">
+          <h2>หน่วยงาน Top 5</h2>
+          <p>เรียงตาม % การเข้าร่วม</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>หน่วยงาน</th><th>% เข้าร่วม</th></tr></thead>
+        <tbody id="topDepts"></tbody>
+      </table>
+    </div>
+
+  </div>
+
+</main>
+
+<div class="toast" id="toast">✅ โหลดข้อมูลสำเร็จ</div>
+
+<script>
+async function load() {
+  const data = await fetch('/api/dashboard').then(r => r.json());
+
+  const t2 = data.departments.reduce((s,d)=>s+d.joinedTwo,0);
+  const t1 = data.departments.reduce((s,d)=>s+d.joinedOne,0);
+  const t0 = data.departments.reduce((s,d)=>s+d.notJoined,0);
+  const total = data.totalEmployees;
+
+  document.getElementById('totalEmployees').textContent = total.toLocaleString() + ' คน';
+  document.getElementById('joinedTwo').textContent = t2.toLocaleString() + ' คน';
+  document.getElementById('joinedTwoPct').textContent = Math.round(t2/total*100) + '% ของทั้งหมด';
+  document.getElementById('joinedOne').textContent = t1.toLocaleString() + ' คน';
+  document.getElementById('joinedOnePct').textContent = Math.round(t1/total*100) + '% ของทั้งหมด';
+  document.getElementById('notJoined').textContent = t0.toLocaleString() + ' คน';
+  document.getElementById('notJoinedPct').textContent = Math.round(t0/total*100) + '% ของทั้งหมด';
+
+  // Bar chart
+  const depts = data.departments;
+  new Chart(document.getElementById('kpiChart'), {
+    type:'bar',
+    data:{
+      labels: depts.map(d=>d.department),
+      datasets:[
+        { label:'เข้าร่วม 2 ครั้ง+', data:depts.map(d=>d.joinedTwo), backgroundColor:'#10b981', borderRadius:4 },
+        { label:'เข้าร่วม 1 ครั้ง', data:depts.map(d=>d.joinedOne), backgroundColor:'#f59e0b', borderRadius:4 },
+        { label:'ยังไม่เข้าร่วม', data:depts.map(d=>d.notJoined), backgroundColor:'#ef4444', borderRadius:4 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'bottom', labels:{ font:{size:11}, padding:12 } } },
+      scales:{
+        x:{ stacked:true, grid:{display:false}, ticks:{font:{size:11}} },
+        y:{ stacked:true, grid:{color:'#f3f4f6'}, ticks:{font:{size:11}} }
+      }
+    }
+  });
+
+  // Donut
+  new Chart(document.getElementById('joinChart'), {
+    type:'doughnut',
+    data:{
+      labels:['เข้าร่วม 2 ครั้ง+','เข้าร่วม 1 ครั้ง','ยังไม่เข้าร่วม'],
+      datasets:[{ data:[t2,t1,t0], backgroundColor:['#10b981','#f59e0b','#ef4444'], borderWidth:2, borderColor:'white' }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      cutout:'68%',
+      plugins:{ legend:{display:false} }
+    }
+  });
+
+  // Donut legend
+  const colors = ['#10b981','#f59e0b','#ef4444'];
+  const labels = ['เข้าร่วม 2 ครั้งขึ้นไป','เข้าร่วม 1 ครั้ง','ยังไม่เข้าร่วม'];
+  const vals = [t2,t1,t0];
+  document.getElementById('donutLegend').innerHTML = labels.map((l,i)=>`
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${colors[i]}"></div>
+      <span class="legend-label">${l}</span>
+      <span class="legend-value">${vals[i].toLocaleString()} คน</span>
+      <span class="legend-pct">${Math.round(vals[i]/total*100)}%</span>
+    </div>
+  `).join('');
+
+  // Recent events (mock)
+  const events = [
+    { name:'กิจกรรมแยกขยะรีไซเคิล', date:'10/05/2566', count:120 },
+    { name:'กิจกรรมปลูกต้นไม้', date:'25/04/2566', count:95 },
+    { name:'กิจกรรมรณรงค์ลดพลาสติก', date:'12/04/2566', count:80 },
+  ];
+  document.getElementById('recentEvents').innerHTML = events.map(e=>`
+    <tr><td>${e.name}</td><td>${e.date}</td><td>${e.count} คน</td></tr>
+  `).join('');
+
+  // Top depts
+  const sorted = [...depts].sort((a,b)=>b.percent-a.percent).slice(0,5);
+  document.getElementById('topDepts').innerHTML = sorted.map(d=>`
+    <tr>
+      <td class="dept-name">${d.department}</td>
+      <td>
+        <div class="pct-bar">
+          <div class="pct-track"><div class="pct-fill" style="width:${d.percent}%"></div></div>
+          <span class="pct-label">${d.percent}%</span>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+load();
+</script>
+</body>
+</html>

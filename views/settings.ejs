@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Settings – KPI CSR</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<%- include('partials/sidebar', { active: 'settings' }) %>
+
+<main class="main">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>⚙️ Settings</h1>
+      <p>ตั้งค่าระบบ KPI CSR และตรวจสอบผู้เข้าชมแบบ Real-time</p>
+    </div>
+    <div class="page-header-right">
+      <form id="uploadExcelForm" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center">
+        <input type="file" id="excelFile" name="excelFile" accept=".xlsx,.xls" hidden>
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('excelFile').click()">📤 เลือกไฟล์ Excel</button>
+        <button type="submit" class="btn btn-primary">อัปโหลดไฟล์ใหม่</button>
+      </form>
+      <button class="btn btn-secondary" onclick="loadActivity()">🔄 รีเฟรช</button>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="card">
+      <div class="card-header"><div class="card-title">🗂 แหล่งข้อมูล</div></div>
+      <div class="card-body">
+        <div class="setting-row">
+          <span class="setting-label">ไฟล์ Excel</span>
+          <span class="setting-value">data/kpi.xlsx</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Override file</span>
+          <span class="setting-value">data/override.json</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Activity log</span>
+          <span class="setting-value">data/activity-log.json</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">สถานะการโหลด</span>
+          <span class="badge badge-green">✓ พร้อมใช้งาน</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">🔔 การแจ้งเตือน</div></div>
+      <div class="card-body">
+        <div class="setting-row">
+          <span class="setting-label">อัปเดตข้อมูลผู้เข้าชมทุก 5 วินาที</span>
+          <div class="toggle on"></div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">แสดงเฉพาะผู้ที่ออนไลน์ใน 5 นาทีล่าสุด</span>
+          <div class="toggle on"></div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">บันทึกประวัติการเข้าชม</span>
+          <div class="toggle on"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-header">
+        <div>
+          <div class="card-title">👥 ผู้ใช้งานออนไลน์ตอนนี้</div>
+          <div class="card-subtitle">แสดงว่าใครกำลังเข้ามาดูระบบและอยู่หน้าไหน</div>
+        </div>
+        <span class="badge badge-blue" id="onlineCount">0 คนออนไลน์</span>
+      </div>
+      <div class="card-body" style="padding:0">
+        <table>
+          <thead>
+            <tr>
+              <th>ชื่อผู้ใช้</th>
+              <th>รหัสพนักงาน</th>
+              <th>บทบาท</th>
+              <th>หน้าที่กำลังดู</th>
+              <th>เข้าสู่ระบบเมื่อ</th>
+              <th>ใช้งานล่าสุด</th>
+            </tr>
+          </thead>
+          <tbody id="onlineUsersBody">
+            <tr><td colspan="6" style="text-align:center;color:#64748b">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-header">
+        <div>
+          <div class="card-title">🕘 ประวัติการเข้าชมล่าสุด</div>
+          <div class="card-subtitle">รายการเข้าใช้งานและเปิดดูหน้าต่าง ๆ ในระบบ</div>
+        </div>
+      </div>
+      <div class="card-body" style="padding:0">
+        <table>
+          <thead>
+            <tr>
+              <th>เวลา</th>
+              <th>ผู้ใช้</th>
+              <th>บทบาท</th>
+              <th>การทำงาน</th>
+              <th>หน้า</th>
+              <th>IP</th>
+            </tr>
+          </thead>
+          <tbody id="activityLogBody">
+            <tr><td colspan="6" style="text-align:center;color:#64748b">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+function formatTime(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleString("th-TH", {
+    dateStyle: "short",
+    timeStyle: "medium"
+  });
+}
+
+function roleBadge(role, roleLabel) {
+  if (role === "admin") {
+    return `<span class="badge badge-green">${roleLabel || "ผู้ดูแลระบบ"}</span>`;
+  }
+  return `<span class="badge badge-gray">${roleLabel || "ผู้เข้าชม"}</span>`;
+}
+
+async function loadActivity() {
+  try {
+    const res = await fetch("/api/activity");
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "โหลดข้อมูลไม่สำเร็จ");
+    }
+
+    const onlineBody = document.getElementById("onlineUsersBody");
+    const logBody = document.getElementById("activityLogBody");
+    const onlineCount = document.getElementById("onlineCount");
+
+    onlineCount.textContent = `${data.online.length} คนออนไลน์`;
+
+    if (!data.online.length) {
+      onlineBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b">ยังไม่มีผู้ใช้งานออนไลน์</td></tr>`;
+    } else {
+      onlineBody.innerHTML = data.online.map(user => `
+        <tr>
+          <td><strong>${user.name || user.username || "-"}</strong></td>
+          <td>${user.employeeId || "-"}</td>
+          <td>${roleBadge(user.role, user.roleLabel)}</td>
+          <td><span class="badge badge-blue">${user.currentPage || "-"}</span></td>
+          <td>${formatTime(user.loginAt)}</td>
+          <td>${formatTime(user.lastSeen)}</td>
+        </tr>
+      `).join("");
+    }
+
+    if (!data.recent.length) {
+      logBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b">ยังไม่มีประวัติการเข้าชม</td></tr>`;
+    } else {
+      logBody.innerHTML = data.recent.map(item => `
+        <tr>
+          <td>${formatTime(item.timestamp)}</td>
+          <td><strong>${item.name || item.username || "-"}</strong></td>
+          <td>${roleBadge(item.role, item.roleLabel)}</td>
+          <td>${item.action || "-"}</td>
+          <td>${item.page || item.path || "-"}</td>
+          <td>${item.ip || "-"}</td>
+        </tr>
+      `).join("");
+    }
+  } catch (error) {
+    document.getElementById("onlineUsersBody").innerHTML = `<tr><td colspan="6" style="text-align:center;color:#dc2626">${error.message}</td></tr>`;
+    document.getElementById("activityLogBody").innerHTML = `<tr><td colspan="6" style="text-align:center;color:#dc2626">${error.message}</td></tr>`;
+  }
+}
+
+document.querySelectorAll(".toggle").forEach(t => {
+  t.addEventListener("click", () => t.classList.toggle("on"));
+});
+
+const uploadExcelForm = document.getElementById("uploadExcelForm");
+const excelFileInput = document.getElementById("excelFile");
+
+if (uploadExcelForm) {
+  uploadExcelForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (!excelFileInput.files.length) {
+      alert("กรุณาเลือกไฟล์ Excel ก่อน");
+      return;
+    }
+
+    const confirmUpload = confirm("ต้องการอัปโหลดไฟล์ Excel ใหม่แทนข้อมูลเดิมใช่ไหม?");
+    if (!confirmUpload) return;
+
+    const formData = new FormData();
+    formData.append("excelFile", excelFileInput.files[0]);
+
+    try {
+      const response = await fetch("/api/upload-excel", {
+        method: "POST",
+        body: formData
+      });
+
+      const result = await response.json();
+      alert(result.message || "อัปโหลดเสร็จแล้ว");
+
+      if (result.success) {
+        window.location.reload();
+      }
+    } catch (error) {
+      alert("อัปโหลดไม่สำเร็จ: " + error.message);
+    }
+  });
+}
+
+loadActivity();
+setInterval(loadActivity, 5000);
+</script>
+</body>
+</html>
